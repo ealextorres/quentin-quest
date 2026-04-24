@@ -17,13 +17,32 @@ class LevelSpec:
     # (platform_index, x_offset_from_platform_left) for patrolling demons.
     demon_spawns: tuple[tuple[int, int], ...] = ()
 
+def build_cave_level() -> LevelSpec:
+    return LevelSpec(
+        key="cave",
+        title="Cave",
+        background="cave",
+        world_width=3200,
+        spawn=(80, 300),
+        platforms=(
+            (0, 540, 3200, 80),
+        ),
+        skull_points=(
+            (130, 490),
+            (320, 490),
+            (545, 450),
+            (670, 450),
+            (840, 400),
+            (930, 400),
+        ),
+    )
 
 def build_city_level() -> LevelSpec:
     return LevelSpec(
         key="city",
         title="Burning City",
         background="city",
-        world_width=2900,
+        world_width=3200,
         spawn=(80, 300),
         platforms=(
             (0, 540, 420, 80),
@@ -35,7 +54,7 @@ def build_city_level() -> LevelSpec:
             (1970, 458, 220, 24),
             (2270, 408, 220, 24),
             (2520, 360, 230, 24),
-            (2735, 520, 165, 100),
+            (2735, 520, 465, 100),
         ),
         skull_points=(
             (130, 490),
@@ -62,7 +81,7 @@ def build_forest_level() -> LevelSpec:
         key="forest",
         title="Moonlit Forest",
         background="forest",
-        world_width=3100,
+        world_width=3300,
         spawn=(70, 320),
         platforms=(
             (0, 540, 380, 80),
@@ -77,7 +96,7 @@ def build_forest_level() -> LevelSpec:
             (2360, 348, 200, 20),
             (2600, 398, 190, 20),
             (2830, 448, 200, 22),
-            (2920, 520, 180, 100),
+            (2920, 520, 380, 100),
         ),
         skull_points=(
             (100, 512),

@@ -1,7 +1,21 @@
+import os
 import random
 
 import pygame
 
+_ASSET_DIR = os.path.join(os.path.dirname(__file__), "assets")
+
+def load_city_background(world_width: int, screen_height: int) -> pygame.Surface:
+    """Load ``assets/city_background.png``, scaled to the level size (pixels; scrolls with camera)."""
+    path = os.path.join(_ASSET_DIR, "city_background.png")
+    raw = pygame.image.load(path).convert_alpha()
+    return pygame.transform.scale(raw, (world_width, screen_height))
+
+def load_forest_background(world_width: int, screen_height: int) -> pygame.Surface:
+    """Load ``assets/forest_background.png``, scaled to the level size (pixels; scrolls with camera)."""
+    path = os.path.join(_ASSET_DIR, "forest_background.png")
+    raw = pygame.image.load(path).convert_alpha()
+    return pygame.transform.scale(raw, (world_width, screen_height))
 
 def create_burning_sky(width, height):
     surface = pygame.Surface((width, height))

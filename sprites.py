@@ -1,8 +1,77 @@
 import math
+import os
 
 import pygame
 
 from config import DEMON_H, DEMON_W, SWORD_LENGTH
+
+_ASSET_DIR = os.path.join(os.path.dirname(__file__), "assets")
+# imp_walk.png: 4×4 grid — row 0 north, row 1 east (right), row 2 south, row 3 west (left); 4 frames per row.
+_IMP_GRID = 4
+_IMP_ROW_EAST = 1
+_IMP_ROW_WEST = 3
+_imp_walk_side_frames: tuple[tuple[pygame.Surface, ...], tuple[pygame.Surface, ...]] | None = None
+
+_QUENTIN_SHEET_COLS = 14
+_QUENTIN_SHEET_ROWS = 4
+_QUENTIN_ROW_RIGHT = 1
+_QUENTIN_ROW_LEFT = 3
+_QUENTIN_IDLE_COLS = (0, 1)
+_QUENTIN_WALK_COLS = (2, 3, 4, 5, 6, 7, 8, 9)
+_QUENTIN_ATTACK_COLS = (10, 11, 12, 13)
+_quentin_animation_sets: dict[str, tuple[pygame.Surface, ...]] | None = None
+
+
+def get_imp_walk_side_frames() -> tuple[tuple[pygame.Surface, ...], tuple[pygame.Surface, ...]]:
+    """Return (east_frames, west_frames), each 4 surfaces scaled to demon size; shared by all demons."""
+    global _imp_walk_side_frames
+    if _imp_walk_side_frames is not None:
+        return _imp_walk_side_frames
+    path = os.path.join(_ASSET_DIR, "imp_walk.png")
+    sheet = pygame.image.load(path).convert_alpha()
+    sw, sh = sheet.get_size()
+    cw = sw // _IMP_GRID
+    ch = sh // _IMP_GRID
+    east: list[pygame.Surface] = []
+    west: list[pygame.Surface] = []
+    for col in range(_IMP_GRID):
+        for row, bucket in ((_IMP_ROW_EAST, east), (_IMP_ROW_WEST, west)):
+            rect = pygame.Rect(col * cw, row * ch, cw, ch)
+            scaled = pygame.transform.scale(sheet.subsurface(rect), (DEMON_W, DEMON_H))
+            bucket.append(scaled)
+    _imp_walk_side_frames = (tuple(east), tuple(west))
+    return _imp_walk_side_frames
+
+
+def get_quentin_animation_sets() -> dict[str, tuple[pygame.Surface, ...]]:
+    """Return Quentin animation strips from assets/quentin_animations.png."""
+    global _quentin_animation_sets
+    if _quentin_animation_sets is not None:
+        return _quentin_animation_sets
+
+    path = os.path.join(_ASSET_DIR, "quentin_animations.png")
+    sheet = pygame.image.load(path).convert_alpha()
+    sw, sh = sheet.get_size()
+    cw = sw // _QUENTIN_SHEET_COLS
+    ch = sh // _QUENTIN_SHEET_ROWS
+
+    def strip(row: int, cols: tuple[int, ...]) -> tuple[pygame.Surface, ...]:
+        frames: list[pygame.Surface] = []
+        for col in cols:
+            rect = pygame.Rect(col * cw, row * ch, cw, ch)
+            frame = sheet.subsurface(rect).copy()
+            frames.append(frame)
+        return tuple(frames)
+
+    _quentin_animation_sets = {
+        "idle_right": strip(_QUENTIN_ROW_RIGHT, _QUENTIN_IDLE_COLS),
+        "walk_right": strip(_QUENTIN_ROW_RIGHT, _QUENTIN_WALK_COLS),
+        "attack_right": strip(_QUENTIN_ROW_RIGHT, _QUENTIN_ATTACK_COLS),
+        "idle_left": strip(_QUENTIN_ROW_LEFT, _QUENTIN_IDLE_COLS),
+        "walk_left": strip(_QUENTIN_ROW_LEFT, _QUENTIN_WALK_COLS),
+        "attack_left": strip(_QUENTIN_ROW_LEFT, _QUENTIN_ATTACK_COLS),
+    }
+    return _quentin_animation_sets
 
 
 def create_quentin_sprite():
@@ -108,25 +177,6 @@ def create_skull_sprite():
     pygame.draw.circle(skull, (42, 37, 35), (18, 12), 3)
     pygame.draw.polygon(skull, (42, 37, 35), [(14, 14), (12, 18), (16, 18)])
     return skull
-
-
-def create_demon_sprite():
-    """Simple walking imp — vector art."""
-    s = pygame.Surface((DEMON_W, DEMON_H), pygame.SRCALPHA)
-    pygame.draw.ellipse(s, (168, 42, 52), (6, 18, 28, 24))
-    pygame.draw.ellipse(s, (120, 28, 38), (6, 18, 28, 24), 2)
-    pygame.draw.circle(s, (72, 18, 28), (20, 14), 12)
-    pygame.draw.circle(s, (92, 28, 48), (20, 14), 12, 2)
-    pygame.draw.polygon(s, (48, 12, 28), [(8, 10), (4, 0), (12, 8)])
-    pygame.draw.polygon(s, (48, 12, 28), [(32, 10), (36, 0), (28, 8)])
-    pygame.draw.circle(s, (255, 220, 80), (14, 12), 4)
-    pygame.draw.circle(s, (255, 220, 80), (26, 12), 4)
-    pygame.draw.circle(s, (28, 12, 18), (14, 12), 2)
-    pygame.draw.circle(s, (28, 12, 18), (26, 12), 2)
-    pygame.draw.ellipse(s, (58, 22, 32), (16, 20, 8, 6))
-    pygame.draw.ellipse(s, (148, 38, 48), (4, 36, 12, 10))
-    pygame.draw.ellipse(s, (148, 38, 48), (24, 36, 12, 10))
-    return s
 
 
 def create_dead_demon_sprite():

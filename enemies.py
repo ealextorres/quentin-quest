@@ -1,8 +1,10 @@
 import pygame
 
-from config import DEMON_H, DEMON_SPEED, DEMON_W
-from sprites import create_dead_demon_sprite, create_demon_sprite
+from config import DEMON_H, DEMON_SPEED, DEMON_W, DEMON_WALK_FRAME_TICKS
+from sprites import create_dead_demon_sprite, get_imp_walk_side_frames
 from util import clamp
+
+_IMP_WALK_CYCLE = 4
 
 
 class Demon:
@@ -17,8 +19,15 @@ class Demon:
         self.x = float(clamp(platform.left + x_offset, self._patrol_left, self._patrol_right))
         self.y = float(platform.top - DEMON_H)
         self.vx = DEMON_SPEED
-        self.alive_sprite = create_demon_sprite()
+        self._east_frames, self._west_frames = get_imp_walk_side_frames()
+        self._walk_index = 0
+        self._walk_tick = 0
         self.dead_sprite = create_dead_demon_sprite()
+
+    @property
+    def alive_sprite(self) -> pygame.Surface:
+        frames = self._east_frames if self.vx > 0 else self._west_frames
+        return frames[self._walk_index]
 
     @property
     def rect(self) -> pygame.Rect:
@@ -35,6 +44,10 @@ class Demon:
     def update(self) -> None:
         if self.hp <= 0:
             return
+        self._walk_tick += 1
+        if self._walk_tick >= DEMON_WALK_FRAME_TICKS:
+            self._walk_tick = 0
+            self._walk_index = (self._walk_index + 1) % _IMP_WALK_CYCLE
         self.x += self.vx
         if self.x <= self._patrol_left:
             self.x = self._patrol_left

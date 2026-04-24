@@ -9,13 +9,23 @@ from backgrounds import (
     create_city_layer,
     create_forest_tree_layer,
     create_moonlit_sky,
+    load_city_background,
+    load_forest_background,
 )
-from config import FPS, SCREEN_HEIGHT, SCREEN_WIDTH, SWORD_DAMAGE
+from config import (
+    DEMON_CONTACT_DAMAGE,
+    FPS,
+    PLAYER_MAX_HP,
+    SCREEN_HEIGHT,
+    SCREEN_WIDTH,
+    SWORD_DAMAGE,
+)
 from enemies import Demon
 from levels import (
     LevelSpec,
     build_city_level,
     build_forest_level,
+    build_cave_level,
     spec_to_platforms,
     spec_to_skulls,
 )
@@ -25,7 +35,7 @@ from util import clamp
 
 
 class Game:
-    LEVEL_SPECS: tuple[LevelSpec, ...] = (build_city_level(), build_forest_level())
+    LEVEL_SPECS: tuple[LevelSpec, ...] = (build_city_level(), build_forest_level(), build_cave_level())
 
     def __init__(self):
         pygame.init()
@@ -50,6 +60,8 @@ class Game:
         self.total_skulls = 0
 
         self.sky: pygame.Surface | None = None
+        self.city_background: pygame.Surface | None = None
+        self.forest_background: pygame.Surface | None = None
         self.city_far: pygame.Surface | None = None
         self.city_mid: pygame.Surface | None = None
         self.forest_far: pygame.Surface | None = None
@@ -62,6 +74,7 @@ class Game:
         self.awaiting_continue = False
         self.game_complete = False
         self.player_dead = False
+        self.player_death_reason: str | None = None
 
         self.on_title_screen = True
         self.title_sky = create_burning_sky(SCREEN_WIDTH, SCREEN_HEIGHT)
@@ -109,6 +122,7 @@ class Game:
         self.awaiting_continue = False
         self.game_complete = False
         self.player_dead = False
+        self.player_death_reason = None
 
         sx, sy = spec.spawn
         self.player.reset(sx, sy)
@@ -121,35 +135,32 @@ class Game:
                 self.enemies.append(Demon(self.platforms[pi], xoff))
 
         if spec.background == "city":
-            self.sky = create_burning_sky(SCREEN_WIDTH, SCREEN_HEIGHT)
-            self.city_far = create_city_layer(self.world_width, 270)
-            self.city_mid = create_city_layer(self.world_width, 330)
+            self.city_background = load_city_background(self.world_width, SCREEN_HEIGHT)
+            self.sky = None
+            self.city_far = None
+            self.city_mid = None
             self.forest_far = None
             self.forest_mid = None
             self.flame_points = [random.randint(0, SCREEN_WIDTH) for _ in range(18)]
             self.kubie_sprite = None
             self.kubie_world_rect = None
         else:
-            self.sky = create_moonlit_sky(SCREEN_WIDTH, SCREEN_HEIGHT)
-            self.forest_far = create_forest_tree_layer(self.world_width, 320, seed=19, parallax_factor=0.35)
-            self.forest_mid = create_forest_tree_layer(self.world_width, 380, seed=23, parallax_factor=0.7)
-            self.city_far = None
-            self.city_mid = None
+            self.city_background = None
+            self.forest_background = load_forest_background(self.world_width, SCREEN_HEIGHT)
+            self.sky = None
+            self.forest_far = None #create_forest_tree_layer(self.world_width, 320, seed=19, parallax_factor=0.35)
+            self.forest_mid = None #create_forest_tree_layer(self.world_width, 380, seed=23, parallax_factor=0.7)
             self.flame_points = []
-            self.kubie_sprite = create_kubie_sprite()
-            plat_x, plat_y, plat_w, _ = spec.platforms[-1]
-            sw, sh = self.kubie_sprite.get_size()
-            kx = plat_x + plat_w // 2 - sw // 2
-            ky = plat_y - sh
-            self.kubie_world_rect = pygame.Rect(kx, ky, sw, sh)
+            self.kubie_sprite = None
+            self.kubie_world_rect = None
 
         pygame.display.set_caption(f"Quentin Quest — {spec.title}")
-
     def _try_advance_level(self) -> None:
         self._load_level(self.level_index + 1)
 
     def _return_to_title_screen(self) -> None:
         self.player_dead = False
+        self.player_death_reason = None
         self.on_title_screen = True
         self.awaiting_continue = False
         self.game_complete = False
@@ -163,13 +174,10 @@ class Game:
         pygame.display.set_caption("Quentin Quest")
 
     def _draw_background(self):
-        assert self.spec is not None and self.sky is not None
-        self.screen.blit(self.sky, (0, 0))
-
+        assert self.spec is not None
         if self.spec.background == "city":
-            assert self.city_far is not None and self.city_mid is not None
-            self.screen.blit(self.city_far, (-int(self.camera_x * 0.28), 240))
-            self.screen.blit(self.city_mid, (-int(self.camera_x * 0.56), 290))
+            assert self.city_background is not None
+            self.screen.blit(self.city_background, (-int(self.camera_x), 0))
             for i, x in enumerate(self.flame_points):
                 pulse = (pygame.time.get_ticks() * 0.005) + i
                 h = 12 + int(math.sin(pulse) * 6)
@@ -180,14 +188,8 @@ class Game:
                     [(x, y), (x + 10, y - h), (x + 20, y)],
                 )
         else:
-            assert self.forest_far is not None and self.forest_mid is not None
-            self.screen.blit(self.forest_far, (-int(self.camera_x * 0.22), 200))
-            self.screen.blit(self.forest_mid, (-int(self.camera_x * 0.48), 250))
-            ticks = pygame.time.get_ticks()
-            mist_alpha = 55 + int(math.sin(ticks * 0.0018) * 12)
-            mist = pygame.Surface((SCREEN_WIDTH, 120), pygame.SRCALPHA)
-            mist.fill((40, 55, 62, mist_alpha))
-            self.screen.blit(mist, (0, SCREEN_HEIGHT - 120))
+            assert self.forest_background is not None
+            self.screen.blit(self.forest_background, (-int(self.camera_x), 0))
 
     def _draw_platforms(self):
         assert self.spec is not None
@@ -239,6 +241,19 @@ class Game:
                 enemy.take_damage(SWORD_DAMAGE)
                 self._enemies_slash_hits.add(enemy)
 
+    def _apply_demon_contact(self) -> None:
+        if self.awaiting_continue or self.player_dead:
+            return
+        for enemy in self.enemies:
+            if enemy.hp <= 0:
+                continue
+            if enemy.hurt_rect().colliderect(self.player.rect):
+                self.player.take_damage(DEMON_CONTACT_DAMAGE)
+                if self.player.hp <= 0:
+                    self.player_dead = True
+                    self.player_death_reason = "demon"
+                break
+
     def _draw_kubie(self) -> None:
         if self.kubie_sprite is None or self.kubie_world_rect is None:
             return
@@ -279,15 +294,19 @@ class Game:
         level_line = f"Level {self.level_index + 1}/{len(self.LEVEL_SPECS)} — {self.spec.title}"
         self.screen.blit(self.font.render(level_line, True, (230, 220, 210)), (18, 12))
         self.screen.blit(
-            self.font.render(f"Skulls: {self.collected}/{self.total_skulls}", True, (248, 225, 206)),
+            self.font.render(f"HP: {self.player.hp}/{PLAYER_MAX_HP}", True, (255, 200, 190)),
             (18, 40),
+        )
+        self.screen.blit(
+            self.font.render(f"Skulls: {self.collected}/{self.total_skulls}", True, (248, 225, 206)),
+            (18, 68),
         )
         tip = self.small_font.render(
             "Move: A/D or Arrows   Jump: Space/W/Up   Attack: X   Esc: quit",
             True,
             (200, 190, 185),
         )
-        self.screen.blit(tip, (18, 68))
+        self.screen.blit(tip, (18, 96))
 
         if (
             self.spec.background == "forest"
@@ -304,7 +323,11 @@ class Game:
                 self.screen.blit(greet, (SCREEN_WIDTH // 2 - greet.get_width() // 2, SCREEN_HEIGHT - 86))
 
         if self.player_dead:
-            banner = self.big_font.render("You fell into the abyss.", True, (255, 120, 110))
+            if self.player_death_reason == "demon":
+                death_text = "A demon has slain Quentin."
+            else:
+                death_text = "You fell into the abyss."
+            banner = self.big_font.render(death_text, True, (255, 120, 110))
             self.screen.blit(banner, (SCREEN_WIDTH // 2 - banner.get_width() // 2, 96))
             hint = self.small_font.render("Press Enter to return to the title screen", True, (220, 210, 190))
             self.screen.blit(hint, (SCREEN_WIDTH // 2 - hint.get_width() // 2, 134))
@@ -349,8 +372,10 @@ class Game:
                 self._apply_sword_hits()
                 self.player.update(self.platforms)
                 self._update_enemies()
+                self._apply_demon_contact()
                 if self.player.rect.top > SCREEN_HEIGHT:
                     self.player_dead = True
+                    self.player_death_reason = "fall"
             self._collect_skulls()
             if not self.awaiting_continue and not self.player_dead:
                 self._check_level_finish()
